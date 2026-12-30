@@ -16,6 +16,9 @@ SOURCES = {
     "youtube": {"label": "YouTube", "lang": "en", "hosts": ("youtube.com", "youtu.be"), "video_filter": True},
 }
 DICTIONARY = {
+    "đèn nháy tết": ("春节装饰彩灯串", "Lunar New Year decorative LED string lights"),
+    "đèn nhấp nháy tết": ("春节装饰彩灯串", "Lunar New Year decorative LED string lights"),
+    "đèn led trang trí tết": ("春节LED装饰灯串", "Lunar New Year decorative LED string lights"),
     "đèn nhấp nháy": ("闪烁灯", "flashing lights"),
     "đèn led nhấp nháy": ("LED闪灯", "flashing LED lights"),
     "dây đèn trang trí": ("装饰灯串", "decorative string lights"),

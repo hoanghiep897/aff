@@ -14,7 +14,85 @@ for (const [id,name] of Object.entries(labels)) {
   input.addEventListener("change",()=> input.checked?enabled.add(id):enabled.delete(id));l.append(input,el("span","",name));$("sources").append(l);
 }
 $("select-all").onclick=()=>{const all=enabled.size!==Object.keys(labels).length; enabled.clear();[...$("sources").querySelectorAll("input")].forEach((box,i)=>{box.checked=all;if(all)enabled.add(Object.keys(labels)[i]);});};
-fetch("/api/health").then(r=>r.json()).then(data=>{$("health").textContent=data.catbus_installed?"● Catbus đã cài":"○ Chưa cài Catbus";$("health").classList.toggle("ready",data.catbus_installed);}).catch(()=>{$("health").textContent="Không kết nối backend";});
+let catbusOnServer=false, companionToken="";
+const COMPANION="http://127.0.0.1:8766";
+function setCompanion(token, message) {
+  companionToken=token;
+  $("companion-info").textContent=message;
+  $("companion-toggle").textContent=token?"Ngắt kết nối":"Kết nối nguồn khác";
+  $("health").textContent=token?"● Catbus trên máy bạn":catbusOnServer?"● Catbus đã cài":"○ Chưa kết nối Catbus";
+  $("health").classList.toggle("ready",!!token||catbusOnServer);
+  if(token){$("companion-setup").hidden=true;$("companion-token").value="";}
+}
+fetch("/api/health").then(r=>r.json()).then(data=>{
+  catbusOnServer=!!data.catbus_installed;
+  $("companion-card").hidden=catbusOnServer;
+  setCompanion("",catbusOnServer?"Catbus đã cài trên server.":"Các nguồn này cần Catbus và phiên đăng nhập trên máy của bạn.");
+}).catch(()=>{$("health").textContent="Không kết nối backend";$("companion-card").hidden=false;});
+function companionRequest(path,token,body) {
+  return fetch(COMPANION+path,{
+    method:body?"POST":"GET", mode:"cors", credentials:"omit", targetAddressSpace:"loopback",
+    redirect:"error", headers:{"Authorization":"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},
+    ...(body?{body:JSON.stringify(body)}:{}), signal:AbortSignal.timeout(body?100000:10000)
+  }).then(async response=>{
+    if(response.status===401)throw Error("Mã kết nối không đúng hoặc đã hết hiệu lực.");
+    if(response.status===429)throw Error("Một lượt tìm kiếm khác đang chạy.");
+    if(!response.ok)throw Error("Cầu nối trả lỗi "+response.status+".");
+    return response.json();
+  });
+}
+$("companion-toggle").onclick=()=>{
+  if(companionToken){setCompanion("","Đã ngắt kết nối. Phiên đăng nhập vẫn nằm trên máy bạn.");return;}
+  $("companion-setup").hidden=!$("companion-setup").hidden;
+  if(!$("companion-setup").hidden)$("companion-token").focus();
+};
+$("companion-connect").onclick=async()=>{
+  const token=$("companion-token").value.trim();
+  if(token.length<24){$("companion-info").textContent="Nhập mã kết nối in trong terminal.";return;}
+  $("companion-connect").disabled=true;
+  $("companion-info").textContent="Đang kết nối với Catbus trên máy bạn…";
+  try {
+    const data=await companionRequest("/v1/status",token);
+    if(!data.connected||!data.catbus_installed)throw Error("Chưa cài Catbus trên máy.");
+    setCompanion(token,"Đã kết nối Catbus. Các nguồn đã đăng nhập sẽ được tìm trực tiếp trên máy.");
+  }catch(error){setCompanion("",error instanceof TypeError?"Không kết nối được. Kiểm tra terminal và quyền mạng cục bộ của Chrome.":String(error.message||"Không kết nối được."));}
+  finally{$("companion-connect").disabled=false;}
+};
+function sourceLink(source,q) {
+  const term=encodeURIComponent(q);
+  return {douyin:"https://www.douyin.com/search/"+term,xhs:"https://www.xiaohongshu.com/search_result?keyword="+term,
+    kuaishou:"https://www.kuaishou.com/search/video?searchKey="+term,bilibili:"https://search.bilibili.com/all?keyword="+term,
+    tiktok:"https://www.tiktok.com/search?q="+term,youtube:"https://www.youtube.com/results?search_query="+term}[source];
+}
+function missingResults(sources, body, message) {
+  return sources.map(source=>{const query=(["youtube","tiktok"].includes(source)?body.en:body.zh)||body.query;return {source,query,search_url:sourceLink(source,query),items:[],status:"setup",message};});
+}
+async function allSearch(body) {
+  const selected=body.sources;
+  const token=companionToken;
+  const local=token?selected.filter(s=>s!=="youtube"):[];
+  const cloud=selected.filter(s=>!local.includes(s));
+  const jobs=[];
+  if(cloud.length)jobs.push((async()=>{
+    try {
+      const response=await fetch("/api/search",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...body,sources:cloud})});
+      if(!response.ok)throw Error("Search failed");
+      const data=await response.json();
+      return data.results.map(r=>r.status==="setup"&&r.source!=="youtube"&&!catbusOnServer?{...r,message:"Cần kết nối Catbus trên máy bạn (xem Kết nối nguồn khác)."}:r);
+    }catch{return missingResults(cloud,body,"Không kết nối được backend Vercel.");}
+  })());
+  if(local.length)jobs.push((async()=>{
+    try{
+      const data=await companionRequest("/v1/search",token,{...body,sources:local});
+      return data.results.map(r=>({...r,local:true}));
+    }catch(error){
+      setCompanion("","Mất kết nối Catbus. Kiểm tra terminal và kết nối lại.");
+      return missingResults(local,body,error.message||"Không kết nối được Catbus.");
+    }
+  })());
+  const reports=(await Promise.all(jobs)).flat();
+  return selected.map(s=>reports.find(r=>r.source===s)).filter(Boolean);
+}
 const translationCache = new Map(), chromeSessions = new Map();
 let activeTranslation = null, activeQuery = "", manualTerms = new Set();
 const providerNames = {dictionary:"Từ điển sản phẩm", chrome:"AI trên Chrome", mymemory:"MyMemory", azure:"Azure Translator"};
@@ -115,7 +193,7 @@ function dateValue(i){if(!i.created_at)return null;const date=new Date(typeof i.
 function renderReports(reports) {
   const box=$("source-reports");box.replaceChildren();if(!reports.length)return;
   const grid=el("div","reports");
-  for(const r of reports){const card=el("div","report"),top=el("div","report-top");top.append(el("strong","",labels[r.source]||r.source),el("span","tag "+(r.status==="ok"?"ok":""),r.status==="ok"?r.items.length+" video":statuses[r.status]||r.status));card.append(top,el("p","",r.message||("Từ khóa: "+r.query)+(r.cached?" · bộ nhớ đệm":"")),link(r.search_url,"Mở kết quả trên nguồn ↗"));grid.append(card);}box.append(grid);
+  for(const r of reports){const card=el("div","report"),top=el("div","report-top");top.append(el("strong","",labels[r.source]||r.source),el("span","tag "+(r.status==="ok"?"ok":""),r.status==="ok"?r.items.length+" video":statuses[r.status]||r.status));card.append(top,el("p","",r.message||("Từ khóa: "+r.query)+(r.local?" · Catbus cục bộ":"")+(r.cached?" · bộ nhớ đệm":"")),link(r.search_url,"Mở kết quả trên nguồn ↗"));grid.append(card);}box.append(grid);
 }
 function makeCard(i) {
   const card=el("article","video"),thumb=el("div","thumb","▶"),cover=el("img");if(safeLink(i.cover)){cover.src=i.cover;cover.alt="";cover.loading="lazy";cover.referrerPolicy="no-referrer";cover.onerror=()=>cover.remove();thumb.append(cover);}
@@ -142,7 +220,7 @@ $("search-form").onsubmit=async e=>{
   e.preventDefault();if(searching)return;
   const query=$("query").value.trim();if(!query||!enabled.size){$("results-summary").textContent="Nhập từ khóa và chọn ít nhất một nguồn.";return;}
   searching=true;showSaved=false;$("source-reports").hidden=false;$("toggle-saved").classList.remove("active");lastQuery=query;items=[];$("submit").disabled=true;$("submit").textContent="Đang tìm…";$("source-reports").replaceChildren();render();
-  try {if(remainingTerms().length){$("submit").textContent="Đang dịch…";await beginTranslation();}if(query!==$("query").value.trim())throw Error("Keyword changed");$("submit").textContent="Đang tìm…";const r=await fetch("/api/search",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query,zh:$("zh").value.trim(),en:$("en").value.trim(),sources:[...enabled],limit:Number($("limit").value)})});if(!r.ok)throw Error("Search failed");const data=await r.json();items=data.results.flatMap(x=>x.items);renderReports(data.results);}
+  try {if(remainingTerms().length){$("submit").textContent="Đang dịch…";await beginTranslation();}if(query!==$("query").value.trim())throw Error("Keyword changed");$("submit").textContent="Đang tìm…";const results=await allSearch({query,zh:$("zh").value.trim(),en:$("en").value.trim(),sources:[...enabled],limit:Number($("limit").value)});items=results.flatMap(x=>x.items);renderReports(results);}
   catch {const msg=el("p","hint","Không thực hiện được tìm kiếm. Kiểm tra backend hoặc từ khóa.");$("source-reports").append(msg);}
   finally {searching=false;$("submit").disabled=false;$("submit").textContent="Tìm video ↗";render();}
 };

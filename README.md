@@ -74,3 +74,54 @@ Catbus là phần mềm mã nguồn mở phục vụ học tập/nghiên cứu; 
 - Có thể cấu hình Azure Translator (gói F0 miễn phí, tự tạo tài nguyên Azure và lưu key ở biến môi trường phía server, không lưu Git) bằng `AFF_AZURE_TRANSLATOR_KEY` và `AFF_AZURE_TRANSLATOR_REGION` (nếu tài nguyên yêu cầu region). Khi có key, API server ưu tiên Azure trước MyMemory cho từ khóa mới.
 - Không bắt buộc cấu hình dịch vụ trả phí. Nếu không dịch được, ô dịch bị bỏ trống để người dùng chỉnh tay, không giả vờ đã dịch.
 - Khi dùng MyMemory/Azure, từ khóa được gửi tới dịch vụ dịch. Chrome dịch trên thiết bị. Không nhập dữ liệu nhạy cảm vào ô từ khóa.
+
+## Kết nối các nguồn với Vercel miễn phí
+
+Ứng dụng Vercel chạy Python serverless, không có Catbus/phiên đăng nhập.
+Để tìm dữ liệu **Douyin, Xiaohongshu, Kuaishou, Bilibili và TikTok** từ cùng giao diện Vercel,
+chạy bridge trên Mac của bạn. Không dùng VPS, tunnel, hoặc lưu cookie vào Vercel.
+
+1. Clone repo (nếu chưa có) và vào thư mục:
+
+   ```bash
+   git clone https://github.com/hoanghiep897/aff.git
+   cd aff
+   ```
+
+   Nếu đã clone, dùng `git pull`.
+
+2. Cài và đăng nhập nguồn bằng các lệnh sau (chạy một lần cho từng nguồn, quét QR):
+
+   ```bash
+   bash scripts/companion.sh login douyin
+   bash scripts/companion.sh login xhs
+   bash scripts/companion.sh login kuaishou
+   bash scripts/companion.sh login bilibili
+   ```
+
+   TikTok: Catbus chỉ hỗ trợ nhập phiên hợp lệ của chính bạn; xem hướng dẫn
+   tại https://github.com/cv-cat/catbus. Không dán cookie lên AFF.
+
+3. Khởi động cầu nối:
+
+   ```bash
+   bash scripts/companion.sh
+   ```
+
+4. Mở https://aff-eta-cyan.vercel.app bằng Chrome, bấm **Kết nối nguồn khác**, nhập mã
+   ghép nối in trong terminal. Chấp thuận quyền mạng cục bộ của Chrome nếu trình duyệt hỏi.
+   Mã chỉ dùng trong bộ nhớ tab; tải lại trang hoặc mở tab mới cần kết nối lại.
+   Giữ terminal chạy trong lúc tìm. Khi tắt terminal, website vẫn tìm YouTube.
+   Mã mới sinh khi khởi động lại.
+
+Cầu nối lắng nghe duy nhất ở `127.0.0.1:8766`, chỉ cho phép hai origin AFF chính thức,
+yêu cầu mã ngẫu nhiên, kiểm tra danh sách nguồn và tham số, trả metadata video và link.
+Không truyền cookie, không chuyển tiếp token đăng nhập, không tự động vượt CAPTCHA.
+Nếu trình duyệt chặn kết nối mạng cục bộ, dùng toàn bộ app trên máy bằng:
+
+```bash
+bash scripts/companion.sh local
+```
+
+và mở http://127.0.0.1:8000. Các nguồn chỉ tìm được video sau khi đăng nhập thành công,
+và có thể bị nền tảng hạn chế theo điều khoản/phiên truy cập.

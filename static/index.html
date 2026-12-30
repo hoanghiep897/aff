@@ -11,11 +11,18 @@
 <div class="translation-row"><p id="translation-info" class="hint" role="status" aria-live="polite">Tự dịch Việt → Trung giản thể và Anh. Bạn có thể sửa bản dịch.</p><button type="button" id="translate-button" class="text-button">Dịch tự động ↻</button></div>
 <div class="source-heading"><label>Nguồn tìm kiếm</label><button type="button" class="text-button" id="select-all">Chọn tất cả</button></div>
 <div id="sources" class="sources"></div><div class="footer-form"><p class="hint">Tìm từ khóa trực tiếp trên từng nguồn. Không tải video.</p><label for="limit">Số video/nguồn <select id="limit"><option>5</option><option selected>8</option><option>12</option><option>20</option></select></label></div>
-</form></section>
+</form><div id="companion-card" class="companion-card" hidden>
+ <div class="companion-heading"><div><strong>Douyin, Xiaohongshu, Kuaishou, Bilibili, TikTok</strong><p class="hint" id="companion-info" role="status">Các nguồn này cần Catbus và phiên đăng nhập trên máy của bạn.</p></div><button type="button" id="companion-toggle" class="quiet">Kết nối nguồn khác</button></div>
+ <div id="companion-setup" hidden><p class="hint">Chạy lệnh sau trên Mac (trong thư mục repo AFF) để mở cầu nối miễn phí:</p>
+ <code class="companion-command">git pull<br>bash scripts/companion.sh login douyin<br>bash scripts/companion.sh login xhs<br>bash scripts/companion.sh</code>
+ <p class="hint">Quét QR trên terminal để đăng nhập. Sau khi khởi động, nhập mã kết nối in trên terminal. Chrome có thể hỏi quyền kết nối mạng cục bộ; bạn cần cho phép nếu muốn dùng cầu nối. Mã chỉ được dùng tại máy bạn.</p>
+ <div class="search-line"><input id="companion-token" type="password" autocomplete="off" placeholder="Mã kết nối từ terminal" aria-label="Mã kết nối cục bộ"><button type="button" id="companion-connect" class="primary">Kết nối</button></div>
+ <p class="hint">Phiên đăng nhập và cookie không được gửi đến Vercel. <a href="https://github.com/hoanghiep897/aff#kết-nối-các-nguồn-với-vercel-miễn-phí" target="_blank" rel="noopener">Hướng dẫn đầy đủ ↗</a></p></div>
+</div></section>
 <section class="suggestions"><span>Thử tìm:</span><button data-query="đồ gia dụng">Đồ gia dụng</button><button data-query="đồ dùng nhà bếp">Đồ dùng nhà bếp</button><button data-query="đồ công nghệ">Đồ công nghệ</button><button data-query="sản phẩm viral">Sản phẩm viral</button></section>
 <section class="results-section"><div class="results-head"><div><h2 id="results-title">Kết quả tìm kiếm</h2><p id="results-summary">Chọn nguồn và nhập từ khóa để bắt đầu.</p></div><div class="result-tools"><select id="sort" aria-label="Sắp xếp kết quả"><option value="default">Mặc định</option><option value="likes">Nhiều lượt thích</option><option value="views">Nhiều lượt xem</option><option value="comments">Nhiều bình luận</option><option value="new">Mới nhất</option></select><button id="export" class="quiet" disabled>Xuất JSON</button></div></div>
 <div id="source-reports" aria-live="polite"></div><div id="result-grid" class="result-grid"></div>
 <div id="empty" class="empty"><div class="empty-art"><span>▶</span><i></i></div><h3>Chưa có video nào</h3><p>Nhập tên sản phẩm để tìm video thực tế từ các nền tảng.</p></div></section>
-<details class="setup"><summary>Cấu hình nguồn miễn phí</summary><p>Cài Node.js và chạy <code>npm install --prefix .tools catbus-cli@0.3.0</code> trong thư mục dự án. Một số nguồn cần đăng nhập bằng chức năng chính thức của Catbus trên máy bạn. Xem README để biết chi tiết.</p></details>
+<details class="setup"><summary>Cấu hình nguồn miễn phí</summary><p>Cài Node.js và chạy <code>npm install --prefix .tools catbus-cli@0.3.0</code> trong thư mục dự án. Các nguồn Catbus cần đăng nhập. Để dùng website Vercel, kết nối cầu nối cục bộ ở phía trên. Xem README để biết chi tiết.</p></details>
 </main><footer>Video Research · Chỉ lưu liên kết và metadata công khai. Số liệu không có được hiển thị “—”.</footer><script defer src="/static/app.js"></script>
 </body></html>
