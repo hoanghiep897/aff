@@ -1,0 +1,67 @@
+# AFF — Video Research
+
+Công cụ cá nhân để tìm kiếm video tham khảo từ nhiều nền tảng, lưu link gốc, xem số liệu công khai và tìm ý tưởng sản phẩm. Không tải, phát lại hoặc đăng lại video.
+
+## Chạy miễn phí trên Mac / Linux
+
+Cần Python 3.10+, Node.js 22.22.2+ (nhánh 22), 24.15.0+ (nhánh 24) hoặc 26+, npm và curl (thường có sẵn trên macOS).
+
+```bash
+git clone https://github.com/hoanghiep897/aff.git
+cd aff
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+npm install --no-audit --no-fund --prefix .tools catbus-cli@0.3.0
+python -m uvicorn app:app --host 127.0.0.1 --port 8000
+```
+
+Mở http://127.0.0.1:8000. YouTube không cần cài Catbus. Không cần dịch vụ cloud, API trả phí hoặc API key. Không mở backend ra Internet vì app được thiết kế cho sử dụng cá nhân, chưa có hệ thống xác thực người dùng.
+
+## Các nguồn
+
+| Nguồn | Connector | Tình trạng kiểm thử |
+|---|---|---|
+| YouTube / Shorts | Đọc metadata trang tìm kiếm công khai YouTube bằng curl | Đã trả về video thực tế, không cần login |
+| Douyin | Catbus CLI | Cần phiên đăng nhập |
+| Xiaohongshu (RedNote) | Catbus CLI | Cần phiên đăng nhập |
+| Kuaishou | Catbus CLI | Cần phiên đăng nhập |
+| Bilibili | Catbus CLI | Cần phiên đăng nhập |
+| TikTok | Catbus CLI | Cần phiên đăng nhập |
+
+Các nguồn Catbus đã được thử với bản 0.3.0 và đều trả mã AUTH_REQUIRED ở môi trường chưa đăng nhập. Chưa xác nhận truy vấn thành công sau đăng nhập. Nếu nền tảng chặn hoặc có CAPTCHA, app báo trạng thái và đưa link tìm ngay trên nguồn; không tự động vượt hạn chế. Connector YouTube đọc cấu trúc HTML công khai, có thể cần cập nhật nếu giao diện thay đổi.
+
+## Đăng nhập nguồn bằng tài khoản của chính bạn
+
+Đăng nhập trong terminal (không nhập mật khẩu/cookie vào web AFF). Hãy dùng cùng tài khoản hệ điều hành chạy backend. Thực hiện theo hướng dẫn QR của Catbus:
+
+```bash
+.tools/node_modules/.bin/catbus douyin auth login
+.tools/node_modules/.bin/catbus xhs auth login
+.tools/node_modules/.bin/catbus kuaishou auth login
+.tools/node_modules/.bin/catbus bilibili auth login
+```
+
+TikTok bản CLI hiện tại chỉ hỗ trợ nhập cookie từ phiên hợp lệ của chính bạn. Tham khảo tài liệu upstream; không gửi cookie cho người khác hoặc lưu vào Git. Có thể bỏ chọn TikTok nếu không muốn cấu hình.
+
+Catbus CLI cũng có thể được cài sẵn trong PATH; đặt biến AFF_CATBUS để chỉ định đường dẫn khác.
+
+## Sử dụng
+
+- Tìm từ khóa tiếng Việt, chỉnh từ khóa tiếng Trung/Anh theo từng nhóm nền tảng.
+- Từ điển gợi ý từ khóa chạy offline; không phải công cụ dịch tự động mọi câu. Từ chưa có trong từ điển giữ nguyên.
+- Chọn tối đa sáu nguồn và 5–20 video mỗi nguồn. Backend xử lý đồng thời tối đa ba nguồn, cache thành công trong 5 phút, tạm ngừng khi Catbus báo giới hạn.
+- Xem ảnh bìa, tác giả, lượt thích, lượt xem, bình luận (nếu nguồn cung cấp). Dấu ~ cho biết số lượt xem ước lượng từ nhãn rút gọn YouTube. Không giả định số liệu thiếu bằng 0.
+- Sắp xếp theo tương tác hoặc ngày đăng (chỉ khi có dữ liệu ngày chính xác), lưu link bằng dấu sao, xuất JSON. Link đã lưu chỉ nằm trong localStorage trình duyệt.
+- Mở video gốc hoặc trang kết quả của từng nguồn nếu connector chưa hoạt động.
+
+## Phát triển
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+FastAPI + HTML/CSS/JS thuần; không cần build frontend. API: GET /api/health, GET /api/keywords?q=..., POST /api/search.
+
+Catbus: https://github.com/cv-cat/catbus (xem package https://www.npmjs.com/package/catbus-cli và tài liệu upstream tương ứng).
+Catbus là phần mềm mã nguồn mở phục vụ học tập/nghiên cứu; tuân thủ yêu cầu và điều khoản của từng nền tảng. Dự án này chỉ phục vụ việc xem và nghiên cứu video cá nhân.
