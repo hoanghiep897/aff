@@ -16,6 +16,10 @@ SOURCES = {
     "youtube": {"label": "YouTube", "lang": "en", "hosts": ("youtube.com", "youtu.be"), "video_filter": True},
 }
 DICTIONARY = {
+    "đèn nhấp nháy": ("闪烁灯", "flashing lights"),
+    "đèn led nhấp nháy": ("LED闪灯", "flashing LED lights"),
+    "dây đèn trang trí": ("装饰灯串", "decorative string lights"),
+    "đèn dây led": ("LED灯串", "LED string lights"),
     "đồ gia dụng": ("家居好物", "home gadgets"),
     "đồ dùng nhà bếp": ("厨房好物", "kitchen gadgets"),
     "đồ thông minh": ("智能好物", "smart gadgets"),

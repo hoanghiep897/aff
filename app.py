@@ -11,7 +11,8 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
-from providers import SOURCES, catbus_path, catbus_search, keywords, search_link
+from providers import SOURCES, catbus_path, catbus_search, search_link
+from translation import translate_keywords
 from youtube import youtube_search
 
 ROOT = Path(__file__).resolve().parent
@@ -56,8 +57,8 @@ def health():
     return {"catbus_installed": bool(catbus_path()), "youtube_available": bool(shutil.which("curl")), "sources": SOURCES}
 
 @app.get("/api/keywords")
-def expand(q: str = ""):
-    return keywords(q[:120])
+def expand(q: str = "", offline: bool = False, target: Literal["both", "zh", "en"] = "both"):
+    return translate_keywords(q[:120], ("zh", "en") if target == "both" else (target,), offline=offline)
 
 def cached_search(source, query, limit):
     key = (source, query, limit)
@@ -84,9 +85,11 @@ def cached_search(source, query, limit):
 
 @app.post("/api/search")
 def search(request: SearchRequest):
-    expanded = keywords(request.query)
-    terms = {"zh": request.zh or expanded["zh"], "en": request.en or expanded["en"]}
     selected = list(dict.fromkeys(request.sources))
+    supplied = {"zh": request.zh, "en": request.en}
+    missing = {SOURCES[source]["lang"] for source in selected if not supplied[SOURCES[source]["lang"]]}
+    expanded = translate_keywords(request.query, missing) if missing else {}
+    terms = {t: supplied[t] or expanded.get(t) or request.query for t in ("zh", "en")}
     jobs = [POOL.submit(cached_search, source, terms[SOURCES[source]["lang"]], request.limit) for source in selected]
     results = [job.result() for job in jobs]
     return {"query": request.query, "keywords": terms, "searched_at": datetime.now(timezone.utc).isoformat(), "results": results}

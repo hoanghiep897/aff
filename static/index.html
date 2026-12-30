@@ -8,7 +8,7 @@
 <section class="search-panel">
 <form id="search-form"><label for="query">Từ khóa sản phẩm</label><div class="search-line"><input id="query" maxlength="120" required placeholder="Ví dụ: đồ dùng nhà bếp, máy hút bụi mini" autocomplete="off"><button class="primary" type="submit" id="submit">Tìm video <span>↗</span></button></div>
 <div class="terms"><div><label for="zh">Từ khóa tiếng Trung</label><input id="zh" maxlength="120" placeholder="Tự điền nếu biết tiếng Trung"></div><div><label for="en">Từ khóa tiếng Anh</label><input id="en" maxlength="120" placeholder="Tự điền nếu biết tiếng Anh"></div></div>
-<p id="translation-info" class="hint">Tự gợi ý từ khóa phổ biến; bạn có thể sửa để tìm chính xác hơn.</p>
+<div class="translation-row"><p id="translation-info" class="hint" role="status" aria-live="polite">Tự dịch Việt → Trung giản thể và Anh. Bạn có thể sửa bản dịch.</p><button type="button" id="translate-button" class="text-button">Dịch tự động ↻</button></div>
 <div class="source-heading"><label>Nguồn tìm kiếm</label><button type="button" class="text-button" id="select-all">Chọn tất cả</button></div>
 <div id="sources" class="sources"></div><div class="footer-form"><p class="hint">Tìm từ khóa trực tiếp trên từng nguồn. Không tải video.</p><label for="limit">Số video/nguồn <select id="limit"><option>5</option><option selected>8</option><option>12</option><option>20</option></select></label></div>
 </form></section>

@@ -65,3 +65,12 @@ FastAPI + HTML/CSS/JS thuần; không cần build frontend. API: GET /api/health
 
 Catbus: https://github.com/cv-cat/catbus (xem package https://www.npmjs.com/package/catbus-cli và tài liệu upstream tương ứng).
 Catbus là phần mềm mã nguồn mở phục vụ học tập/nghiên cứu; tuân thủ yêu cầu và điều khoản của từng nền tảng. Dự án này chỉ phục vụ việc xem và nghiên cứu video cá nhân.
+
+## Dịch từ khóa tự động (Việt → Trung giản thể / Anh)
+
+- Từ điển sản phẩm cung cấp các từ khóa tìm kiếm phổ biến ngay lập tức.
+- Nếu Chrome hỗ trợ Translator API, AFF tự dịch trên thiết bị; lần đầu Chrome có thể cần tải mô hình và thao tác người dùng. Không cần key hay phí API.
+- MyMemory (https://mymemory.translated.net/doc/spec.php) là API miễn phí dự phòng cho trình duyệt không hỗ trợ hoặc không tải được mô hình. Hạn mức 5.000 ký tự/ngày cho truy cập ẩn danh và có thể bị chia sẻ theo IP server. Bản dịch được cache; nếu hết lượt không tự gửi lại liên tục.
+- Có thể cấu hình Azure Translator (gói F0 miễn phí, tự tạo tài nguyên Azure và lưu key ở biến môi trường phía server, không lưu Git) bằng `AFF_AZURE_TRANSLATOR_KEY` và `AFF_AZURE_TRANSLATOR_REGION` (nếu tài nguyên yêu cầu region). Khi có key, API server ưu tiên Azure trước MyMemory cho từ khóa mới.
+- Không bắt buộc cấu hình dịch vụ trả phí. Nếu không dịch được, ô dịch bị bỏ trống để người dùng chỉnh tay, không giả vờ đã dịch.
+- Khi dùng MyMemory/Azure, từ khóa được gửi tới dịch vụ dịch. Chrome dịch trên thiết bị. Không nhập dữ liệu nhạy cảm vào ô từ khóa.

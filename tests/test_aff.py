@@ -5,12 +5,34 @@ from types import SimpleNamespace
 from providers import keywords, normalize, catbus_search, search_link
 from youtube import parse_search, views
 from app import SearchRequest, search
+from translation import translate_keywords, memory_translate, CACHE, clean
 from pydantic import ValidationError
 
 class Tests(unittest.TestCase):
     def test_keywords(self):
         self.assertEqual(keywords("Đồ gia dụng")["zh"], "家居好物")
         self.assertFalse(keywords("unknown phrase")["translated"])
+    def test_online_translation(self):
+        CACHE.clear()
+        with patch("translation.azure_translate",return_value={}), patch("translation.memory_translate",side_effect=lambda q,t: ("收纳篮" if t=="zh" else "storage basket","mymemory")) as mocked:
+            result=translate_keywords("giỏ xếp đồ thử nghiệm")
+            self.assertEqual(result["zh"],"收纳篮")
+            self.assertEqual(result["en"],"storage basket")
+            self.assertTrue(result["translated"])
+            self.assertEqual(mocked.call_count,2)
+            self.assertEqual(translate_keywords("giỏ xếp đồ thử nghiệm",offline=True)["en"],"storage basket")
+            self.assertEqual(mocked.call_count,2)
+        CACHE.clear()
+
+    def test_failed_translation_and_dictionary(self):
+        with patch("translation.azure_translate",return_value={}), patch("translation.memory_translate",return_value=("","quota")):
+            self.assertFalse(translate_keywords("thử từ khóa khác")["translated"])
+            self.assertEqual(translate_keywords("thử từ khóa khác")["zh"],"")
+        result=translate_keywords("đèn nhấp nháy",offline=True)
+        self.assertEqual(result["zh"],"闪烁灯")
+        self.assertEqual(result["en"],"flashing lights")
+        self.assertFalse(clean("MYMEMORY WARNING: QUOTA EXCEEDED","en","đèn"))
+
     def test_normalization(self):
         entry = {"id":"1", "kind":"video","title":"Example","url":"https://www.douyin.com/video/1","stats":{"likes":0}}
         found = normalize("douyin", [entry,entry,{"kind":"image","url":"https://www.douyin.com/note/2"},dict(entry,url="https://evil.example/video/1")])

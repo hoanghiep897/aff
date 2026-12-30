@@ -15,16 +15,100 @@ for (const [id,name] of Object.entries(labels)) {
 }
 $("select-all").onclick=()=>{const all=enabled.size!==Object.keys(labels).length; enabled.clear();[...$("sources").querySelectorAll("input")].forEach((box,i)=>{box.checked=all;if(all)enabled.add(Object.keys(labels)[i]);});};
 fetch("/api/health").then(r=>r.json()).then(data=>{$("health").textContent=data.catbus_installed?"● Catbus đã cài":"○ Chưa cài Catbus";$("health").classList.toggle("ready",data.catbus_installed);}).catch(()=>{$("health").textContent="Không kết nối backend";});
-async function expandKeywords() {
-  clearTimeout(keywordTimer);const seq=++keywordSequence;const q=$("query").value.trim();
-  if(!q){$("zh").value="";$("en").value="";return;}
-  try {const r=await fetch("/api/keywords?q="+encodeURIComponent(q));const k=await r.json();if(seq!==keywordSequence||q!==$("query").value.trim())return;
-    $("zh").value=k.zh;$("en").value=k.en;$("translation-info").textContent=k.translated?"Đã gợi ý từ khóa Trung/Anh. Bạn có thể chỉnh sửa.":"Chưa có bản dịch trong từ điển. Hãy nhập từ khóa tiếng Trung/Anh để tăng độ chính xác.";
-  } catch {}
+const translationCache = new Map(), chromeSessions = new Map();
+let activeTranslation = null, activeQuery = "", manualTerms = new Set();
+const providerNames = {dictionary:"Từ điển sản phẩm", chrome:"AI trên Chrome", mymemory:"MyMemory", azure:"Azure Translator"};
+function remainingTerms() {return ["zh","en"].filter(t=>!manualTerms.has(t)&&!$(t).value.trim());}
+async function serverTranslation(q, targets, offline=false) {
+  const target=targets.length===1?targets[0]:"both";
+  try {
+    const r=await fetch("/api/keywords?q="+encodeURIComponent(q)+"&offline="+offline+"&target="+target,
+      {signal:AbortSignal.timeout(15000)});
+    if(!r.ok)throw Error("Translation failed");
+    return await r.json();
+  } catch {return {zh:"",en:"",providers:{}};}
 }
-$("query").addEventListener("input",()=>{keywordSequence++;clearTimeout(keywordTimer);$("zh").value="";$("en").value="";keywordTimer=setTimeout(expandKeywords,300);});
-for(const id of ["zh","en"]) $(id).addEventListener("input",()=>{keywordSequence++;clearTimeout(keywordTimer);});
-document.querySelectorAll("[data-query]").forEach(b=>b.onclick=()=>{$("query").value=b.dataset.query;expandKeywords();$("query").focus();});
+function limited(promise,ms) {
+  let timer;
+  return Promise.race([promise,new Promise(resolve=>{timer=setTimeout(()=>resolve(""),ms);})]).finally(()=>clearTimeout(timer));
+}
+async function chromeTranslate(q,target) {
+  if(!("Translator" in self))return "";
+  const options={sourceLanguage:"vi",targetLanguage:target==="zh"?"zh":target};
+  try {
+    let session=chromeSessions.get(target);
+    if(!session) {
+      const status=await self.Translator.availability(options);
+      if(status==="unavailable")return "";
+      if(status!=="available"&&!navigator.userActivation?.isActive)return "";
+      session=self.Translator.create(options);
+      chromeSessions.set(target,session);
+      session.catch(()=>chromeSessions.delete(target));
+    }
+    const engine=await session;
+    const translated=(await engine.translate(q)).trim();
+    if(!translated||translated.length>120||translated.startsWith("-")||
+      (target==="zh"&&!/[\u3400-\u9fff]/.test(translated)))return "";
+    return translated;
+  } catch {return "";}
+}
+function beginTranslation() {
+  clearTimeout(keywordTimer);
+  const q=$("query").value.trim();
+  if(!q)return Promise.resolve();
+  if(activeTranslation&&activeQuery===q)return activeTranslation;
+  const seq=++keywordSequence;activeQuery=q;
+  const current=()=>seq===keywordSequence&&q===$("query").value.trim();
+  const providers={};
+  const apply=data=>{
+    if(!current())return;
+    for(const t of ["zh","en"]){
+      if(!manualTerms.has(t)&&!$(t).value.trim()&&typeof data[t]==="string"&&data[t].trim()){
+        $(t).value=data[t].slice(0,120);providers[t]=data.providers?.[t]||"";
+      }
+    }
+  };
+  const task=(async()=>{
+    $("translation-info").textContent="Đang dịch sang Trung giản thể và Anh…";
+    const cached=translationCache.get(q);
+    if(cached)apply(cached);
+    let missing=remainingTerms();
+    if(missing.length)apply(await serverTranslation(q,missing,true));
+    if(!current())return;
+    missing=remainingTerms();
+    if(missing.length&&"Translator" in self){
+      $("translation-info").textContent="Đang dịch bằng Chrome; lần đầu có thể tải mô hình miễn phí…";
+      const pairs=await Promise.all(missing.map(async t=>[t,await limited(chromeTranslate(q,t),10000)]));
+      const data={providers:{}};
+      for(const [t,value] of pairs){if(value){data[t]=value;data.providers[t]="chrome";}}
+      apply(data);
+    }
+    if(!current())return;
+    missing=remainingTerms();
+    if(missing.length)apply(await serverTranslation(q,missing));
+    if(!current())return;
+    missing=remainingTerms();
+    const filled=["zh","en"].filter(t=>$(t).value.trim());
+    const names=[...new Set(Object.values(providers).map(v=>providerNames[v]).filter(Boolean))];
+    if(filled.length===2){
+      $("translation-info").textContent="Đã có bản dịch"+(names.length?" ("+names.join(", ")+")":"")+". Bạn có thể chỉnh sửa.";
+      if(!manualTerms.size){translationCache.set(q,{zh:$("zh").value,en:$("en").value,providers});while(translationCache.size>100)translationCache.delete(translationCache.keys().next().value);}
+    }else{
+      $("translation-info").textContent=(filled.length?"Đã dịch một phần. ":"Chưa dịch được. ")+"API miễn phí có thể hết lượt; nhấn Dịch tự động để thử trên Chrome hoặc nhập thủ công.";
+    }
+  })();
+  activeTranslation=task.catch(()=>{if(current())$("translation-info").textContent="Không dịch được. Bạn có thể nhập thủ công.";}).finally(()=>{if(seq===keywordSequence){activeTranslation=null;activeQuery="";}});
+  return activeTranslation;
+}
+function resetTerms() {
+  keywordSequence++;clearTimeout(keywordTimer);activeTranslation=null;activeQuery="";
+  manualTerms=new Set();$("zh").value="";$("en").value="";
+  $("translation-info").textContent=$("query").value.trim()?"Đang chờ dịch…":"Tự dịch Việt → Trung giản thể và Anh. Bạn có thể sửa bản dịch.";
+}
+$("query").addEventListener("input",()=>{resetTerms();if($("query").value.trim())keywordTimer=setTimeout(beginTranslation,750);});
+for(const id of ["zh","en"]) $(id).addEventListener("input",()=>{manualTerms.add(id);});
+$("translate-button").onclick=()=>{if($("query").value.trim()){for(const t of ["zh","en"])if(!$(t).value.trim())manualTerms.delete(t);beginTranslation();}};
+document.querySelectorAll("[data-query]").forEach(b=>b.onclick=()=>{$("query").value=b.dataset.query;resetTerms();beginTranslation();$("query").focus();});
 function compact(n, approx=false) {return typeof n==="number"?((approx?"~":"")+new Intl.NumberFormat("vi-VN",{notation:"compact",maximumFractionDigits:1}).format(n)):"—";}
 function dateLabel(i) {if(i.date_label)return i.date_label;if(!i.created_at)return "";const d=new Date(typeof i.created_at==="number"?(i.created_at<1e12?i.created_at*1000:i.created_at):i.created_at);return Number.isNaN(d.getTime())?"":d.toLocaleDateString("vi-VN");}
 function dateValue(i){if(!i.created_at)return null;const date=new Date(typeof i.created_at==="number"?(i.created_at<1e12?i.created_at*1000:i.created_at):i.created_at);return Number.isNaN(date.getTime())?null:date.getTime();}
@@ -58,7 +142,7 @@ $("search-form").onsubmit=async e=>{
   e.preventDefault();if(searching)return;
   const query=$("query").value.trim();if(!query||!enabled.size){$("results-summary").textContent="Nhập từ khóa và chọn ít nhất một nguồn.";return;}
   searching=true;showSaved=false;$("source-reports").hidden=false;$("toggle-saved").classList.remove("active");lastQuery=query;items=[];$("submit").disabled=true;$("submit").textContent="Đang tìm…";$("source-reports").replaceChildren();render();
-  try {const r=await fetch("/api/search",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query,zh:$("zh").value.trim(),en:$("en").value.trim(),sources:[...enabled],limit:Number($("limit").value)})});if(!r.ok)throw Error("Search failed");const data=await r.json();items=data.results.flatMap(x=>x.items);renderReports(data.results);}
+  try {if(remainingTerms().length){$("submit").textContent="Đang dịch…";await beginTranslation();}if(query!==$("query").value.trim())throw Error("Keyword changed");$("submit").textContent="Đang tìm…";const r=await fetch("/api/search",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query,zh:$("zh").value.trim(),en:$("en").value.trim(),sources:[...enabled],limit:Number($("limit").value)})});if(!r.ok)throw Error("Search failed");const data=await r.json();items=data.results.flatMap(x=>x.items);renderReports(data.results);}
   catch {const msg=el("p","hint","Không thực hiện được tìm kiếm. Kiểm tra backend hoặc từ khóa.");$("source-reports").append(msg);}
   finally {searching=false;$("submit").disabled=false;$("submit").textContent="Tìm video ↗";render();}
 };
