@@ -125,3 +125,25 @@ bash scripts/companion.sh local
 
 và mở http://127.0.0.1:8000. Các nguồn chỉ tìm được video sau khi đăng nhập thành công,
 và có thể bị nền tảng hạn chế theo điều khoản/phiên truy cập.
+
+## Tìm link công khai không cần tài khoản nền tảng
+
+Nếu chưa có Catbus hoặc tài khoản nguồn, website mặc định dùng Tavily Search
+trong chế độ keyless chính thức (https://docs.tavily.com/documentation/keyless)
+để tìm các link video/bài đăng công khai đã được lập chỉ mục trên web.
+YouTube vẫn tìm trực tiếp như cũ. Giới hạn: không thể bảo đảm đủ video, kết
+quả mới nhất, ảnh bìa hay số liệu tương tác; Xiaohongshu có thể trả bài đăng
+ảnh, được ghi rõ là chưa xác nhận video. Khi mở link, nền tảng vẫn có thể
+yêu cầu xác thực. Không tải media hoặc vượt CAPTCHA.
+
+Một tìm kiếm nhóm tiếng Trung và một tìm kiếm tiếng Anh (nếu có chọn TikTok)
+giúp giảm số lượt gọi; chọn riêng một nguồn để cải thiện độ phủ. Backend cache
+kết quả 10 phút và dừng gọi khi API báo giới hạn. Nút "Tìm trên Google" luôn
+chuyển tới truy vấn giới hạn đúng tên miền nguồn.
+
+Tavily keyless miễn phí, có giới hạn IP. Khi hết lượt, có thể tạo API key
+ở https://app.tavily.com (1.000 credits miễn phí mỗi tháng, không yêu cầu
+thẻ theo tài liệu), lưu biến môi trường `AFF_TAVILY_API_KEY` phía server.
+Không cần tài khoản Douyin, Xiaohongshu, Bilibili, Kuaishou hoặc TikTok.
+Không gửi key ở chat, không lưu Git. Nếu không muốn gọi, đặt
+`AFF_WEB_INDEX_DISABLED=1`. Không bật gói trả phí mặc định.

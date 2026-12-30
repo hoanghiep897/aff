@@ -19,15 +19,15 @@ const COMPANION="http://127.0.0.1:8766";
 function setCompanion(token, message) {
   companionToken=token;
   $("companion-info").textContent=message;
-  $("companion-toggle").textContent=token?"Ngắt kết nối":"Kết nối nguồn khác";
-  $("health").textContent=token?"● Catbus trên máy bạn":catbusOnServer?"● Catbus đã cài":"○ Chưa kết nối Catbus";
-  $("health").classList.toggle("ready",!!token||catbusOnServer);
+  $("companion-toggle").textContent=token?"Ngắt kết nối":"Kết nối Catbus (tùy chọn)";
+  $("health").textContent=token?"● Catbus trên máy bạn":catbusOnServer?"● Catbus đã cài":"● Chế độ không tài khoản";
+  $("health").classList.toggle("ready",true);
   if(token){$("companion-setup").hidden=true;$("companion-token").value="";}
 }
 fetch("/api/health").then(r=>r.json()).then(data=>{
   catbusOnServer=!!data.catbus_installed;
   $("companion-card").hidden=catbusOnServer;
-  setCompanion("",catbusOnServer?"Catbus đã cài trên server.":"Các nguồn này cần Catbus và phiên đăng nhập trên máy của bạn.");
+  setCompanion("",catbusOnServer?"Catbus đã cài trên server.":"Tìm link công khai không cần tài khoản; kết nối Catbus nếu muốn tìm trực tiếp và có thêm số liệu.");
 }).catch(()=>{$("health").textContent="Không kết nối backend";$("companion-card").hidden=false;});
 function companionRequest(path,token,body) {
   return fetch(COMPANION+path,{
@@ -78,7 +78,7 @@ async function allSearch(body) {
       const response=await fetch("/api/search",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...body,sources:cloud})});
       if(!response.ok)throw Error("Search failed");
       const data=await response.json();
-      return data.results.map(r=>r.status==="setup"&&r.source!=="youtube"&&!catbusOnServer?{...r,message:"Cần kết nối Catbus trên máy bạn (xem Kết nối nguồn khác)."}:r);
+      return data.results;
     }catch{return missingResults(cloud,body,"Không kết nối được backend Vercel.");}
   })());
   if(local.length)jobs.push((async()=>{
@@ -193,15 +193,15 @@ function dateValue(i){if(!i.created_at)return null;const date=new Date(typeof i.
 function renderReports(reports) {
   const box=$("source-reports");box.replaceChildren();if(!reports.length)return;
   const grid=el("div","reports");
-  for(const r of reports){const card=el("div","report"),top=el("div","report-top");top.append(el("strong","",labels[r.source]||r.source),el("span","tag "+(r.status==="ok"?"ok":""),r.status==="ok"?r.items.length+" video":statuses[r.status]||r.status));card.append(top,el("p","",r.message||("Từ khóa: "+r.query)+(r.local?" · Catbus cục bộ":"")+(r.cached?" · bộ nhớ đệm":"")),link(r.search_url,"Mở kết quả trên nguồn ↗"));grid.append(card);}box.append(grid);
+  for(const r of reports){const card=el("div","report"),top=el("div","report-top");top.append(el("strong","",labels[r.source]||r.source),el("span","tag "+(r.status==="ok"?"ok":""),r.status==="ok"?r.items.length+(r.retrieval==="web_index"?" link":" video"):statuses[r.status]||r.status));card.append(top,el("p","",r.message||("Từ khóa: "+r.query)+(r.local?" · Catbus cục bộ":"")+(r.cached?" · bộ nhớ đệm":"")),link(r.search_url,"Mở kết quả trên nguồn ↗"));if(r.index_url){card.append(el("div","index-link"));card.lastChild.append(link(r.index_url,"Tìm trên Google ↗"));}grid.append(card);}box.append(grid);
 }
 function makeCard(i) {
   const card=el("article","video"),thumb=el("div","thumb","▶"),cover=el("img");if(safeLink(i.cover)){cover.src=i.cover;cover.alt="";cover.loading="lazy";cover.referrerPolicy="no-referrer";cover.onerror=()=>cover.remove();thumb.append(cover);}
   const p=el("span","platform",labels[i.source]||i.source),s=el("button","save",saved.some(x=>x.id===i.id)?"★":"☆");s.type="button";s.title="Lưu hoặc bỏ lưu video";s.setAttribute("aria-label","Lưu hoặc bỏ lưu video");
   s.onclick=()=>{const exists=saved.some(x=>x.id===i.id);saved=exists?saved.filter(x=>x.id!==i.id):[i,...saved];persist();render();};thumb.append(p,s);
-  const content=el("div","video-content");content.append(el("h3","",i.title),el("p","author",i.author||"Không rõ tác giả"));
+  const content=el("div","video-content");content.append(el("h3","",i.title),el("p","author",i.author||(i.retrieval==="web_index"?(i.kind==="unverified_post"?"Bài đăng · chưa xác nhận video":"Link video · chỉ mục web"):"Không rõ tác giả")));
   const metrics=el("div","metrics");for(const [key,name] of [["views","Lượt xem"],["likes","Lượt thích"],["comments","Bình luận"]]){const m=el("div");m.append(el("b","",compact(i[key],key==="views"&&i.views_estimated)),el("span","",name));metrics.append(m);}
-  const bottom=el("div","video-bottom");bottom.append(el("span","",dateLabel(i)||"Không rõ ngày"),link(i.url,"Xem video gốc ↗"));content.append(metrics,bottom);card.append(thumb,content);return card;
+  const bottom=el("div","video-bottom");bottom.append(el("span","",dateLabel(i)||"Không rõ ngày"),link(i.url,i.kind==="unverified_post"?"Mở bài đăng gốc ↗":"Xem video gốc ↗"));content.append(metrics,bottom);card.append(thumb,content);return card;
 }
 function render() {
   const data=[...(showSaved?saved:items)];const sort=$("sort").value;
@@ -210,7 +210,7 @@ function render() {
   $("empty").querySelector("h3").textContent=showSaved?"Chưa lưu video nào":lastQuery?"Chưa nhận được video":"Chưa có video nào";
   $("empty").querySelector("p").textContent=showSaved?"Bấm ngôi sao trên video để lưu.":lastQuery?"Xem trạng thái từng nguồn hoặc mở kết quả trực tiếp trên nền tảng.":"Nhập tên sản phẩm để tìm video thực tế từ các nền tảng.";
   $("results-title").textContent=showSaved?"Video đã lưu":"Kết quả tìm kiếm";
-  $("results-summary").textContent=showSaved?saved.length+" video đã lưu":searching?"Đang tìm kiếm…":lastQuery?items.length+" video · "+lastQuery:"Chọn nguồn và nhập từ khóa để bắt đầu.";
+  $("results-summary").textContent=showSaved?saved.length+" mục đã lưu":searching?"Đang tìm kiếm…":lastQuery?items.length+(items.some(i=>i.retrieval==="web_index")?" mục tham khảo · ":" video · ")+lastQuery:"Chọn nguồn và nhập từ khóa để bắt đầu.";
   $("export").disabled=data.length===0;
 }
 $("sort").onchange=render;

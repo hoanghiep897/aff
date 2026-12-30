@@ -60,7 +60,7 @@ class Tests(unittest.TestCase):
     def test_search_routing(self):
         def fake(source, query, limit):
             return {"source":source,"query":query,"items":[],"status":"empty","search_url":search_link(source,query)}
-        with patch("app.cached_search",side_effect=fake):
+        with patch("app.catbus_path",return_value="/catbus"), patch("app.cached_search",side_effect=fake):
             result=search(SearchRequest(query="đồ gia dụng",sources=["douyin","youtube","douyin"]))
             self.assertEqual([x["query"] for x in result["results"]],["家居好物","home gadgets"])
 
