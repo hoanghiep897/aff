@@ -166,8 +166,10 @@ không hỗ trợ tìm video theo từ khóa cho khách, nên chưa thay connect
 ## Xem trực tiếp trong AFF
 
 Bấm **Xem ngay** trên ảnh bìa video Bilibili hoặc YouTube để mở trình phát
-nhúng chính thức trong cửa sổ xem. Không tải video về AFF, không nạp hàng loạt
-iframe và không tự động phát. Đóng cửa sổ (hoặc Esc) sẽ dừng trình phát.
+nhúng chính thức ngay trên ô kết quả, không mở popup. Ô video mở rộng để
+điều khiển dễ hơn; các kết quả khác vẫn cuộn bình thường. Chỉ nạp một iframe
+khi người dùng bấm xem, không tải video về AFF và không tự động phát. Bấm
+**Thu nhỏ** hoặc chọn video khác sẽ dừng trình phát cũ.
 Video bị giới hạn khu vực, đăng nhập hoặc không cho phép nhúng vẫn phải mở
 ở trang gốc. Các nguồn chưa có trình phát nhúng được hỗ trợ giữ liên kết gốc.
 

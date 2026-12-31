@@ -195,59 +195,64 @@ function renderReports(reports) {
   const grid=el("div","reports");
   for(const r of reports){const card=el("div","report"),top=el("div","report-top");top.append(el("strong","",labels[r.source]||r.source),el("span","tag "+(r.status==="ok"?"ok":""),r.status==="ok"?r.items.length+(r.retrieval==="web_index"?" link":" video"):statuses[r.status]||r.status));card.append(top,el("p","",r.message||("Từ khóa: "+r.query)+(r.local?" · Catbus cục bộ":"")+(r.cached?" · bộ nhớ đệm":"")),link(r.search_url,"Mở kết quả trên nguồn ↗"));if(r.index_url){card.append(el("div","index-link"));card.lastChild.append(link(r.index_url,"Tìm trên Google ↗"));}grid.append(card);}box.append(grid);
 }
-const videoDialog=$("video-dialog");
-let playerTrigger=null;
-function openPlayer(item,trigger){
+let activePlayer=null;
+function closeInlinePlayer(restoreFocus=false){
+  if(!activePlayer)return;
+  const {card,thumb,panel,trigger,save}=activePlayer;
+  activePlayer=null;
+  // Detaching the iframe stops the media, even if playback is in progress.
+  panel.remove();
+  thumb.append(save);
+  thumb.hidden=false;
+  card.classList.remove("is-playing");
+  trigger.setAttribute("aria-expanded","false");
+  if(restoreFocus&&trigger.isConnected)trigger.focus({preventScroll:true});
+}
+function openInlinePlayer(item,card,thumb,trigger,save){
   const src=AffPlayer.embedUrl(item);
   if(!src)return;
-  playerTrigger=trigger;
-  $("player-title").textContent=item.title||"Xem video";
-  $("player-source").textContent=labels[item.source]||item.source;
-  $("player-original").href=item.url;
-  const iframe=el("iframe");
+  closeInlinePlayer();
+  const panel=el("div","inline-player"),toolbar=el("div","inline-player-toolbar");
+  toolbar.append(el("span","inline-player-source",labels[item.source]||item.source));
+  const actions=el("div","inline-player-actions"),close=el("button","inline-player-close","Thu nhỏ");
+  close.type="button";close.title="Dừng video và hiện ảnh bìa";close.setAttribute("aria-label","Thu nhỏ video");
+  close.onclick=()=>closeInlinePlayer(true);
+  actions.append(save,close);toolbar.append(actions);
+  const frame=el("div","inline-player-frame"),iframe=el("iframe");
   iframe.title="Trình phát "+(labels[item.source]||item.source);
   iframe.allow="fullscreen; picture-in-picture; encrypted-media";
   iframe.allowFullscreen=true;
   iframe.referrerPolicy="strict-origin-when-cross-origin";
-  iframe.src=src;
-  $("player-frame").replaceChildren(iframe);
-  videoDialog.showModal();
-  document.body.classList.add("player-open");
+  iframe.src=src;frame.append(iframe);
+  panel.append(toolbar,frame);
+  thumb.hidden=true;
+  card.insertBefore(panel,thumb);
+  card.classList.add("is-playing");
+  trigger.setAttribute("aria-expanded","true");
+  activePlayer={card,thumb,panel,trigger,save};
+  // A wider card can move onto the next grid row; keep the player in view.
+  if(panel.getBoundingClientRect().bottom>window.innerHeight||panel.getBoundingClientRect().top<0){
+    card.scrollIntoView({block:"nearest",behavior:"auto"});
+  }
+  close.focus({preventScroll:true});
 }
-function closePlayer(){
-  // Remove the frame before hiding the dialog so playback cannot continue.
-  $("player-frame").replaceChildren();
-  if(videoDialog.open)videoDialog.close();
-}
-$("player-close").onclick=closePlayer;
-videoDialog.addEventListener("cancel",e=>{e.preventDefault();closePlayer();});
-videoDialog.addEventListener("close",()=>{
-  $("player-frame").replaceChildren();
-  document.body.classList.remove("player-open");
-  if(playerTrigger?.isConnected)playerTrigger.focus();
-  playerTrigger=null;
-});
-videoDialog.addEventListener("click",e=>{
-  if(e.target!==videoDialog)return;
-  const b=videoDialog.getBoundingClientRect();
-  if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closePlayer();
-});
 function makeCard(i) {
   const card=el("article","video"),thumb=el("div","thumb","▶"),cover=el("img");if(safeLink(i.cover)){cover.src=i.cover;cover.alt="";cover.loading="lazy";cover.referrerPolicy="no-referrer";cover.onerror=()=>cover.remove();thumb.append(cover);}
   if(AffPlayer.embedUrl(i)){
     const play=el("button","thumb-play");
-    play.type="button";play.title="Xem trực tiếp";play.setAttribute("aria-label","Xem trực tiếp: "+(i.title||"Video"));
+    play.type="button";play.title="Xem trực tiếp";play.setAttribute("aria-label","Xem trực tiếp: "+(i.title||"Video"));play.setAttribute("aria-expanded","false");
     const icon=el("span","play-icon","▶");icon.setAttribute("aria-hidden","true");
-    play.append(icon,el("span","play-label","Xem ngay"));play.onclick=()=>openPlayer(i,play);
+    play.append(icon,el("span","play-label","Xem ngay"));play.onclick=()=>openInlinePlayer(i,card,thumb,play,s);
     thumb.append(play);
   }
   const p=el("span","platform",labels[i.source]||i.source),s=el("button","save",saved.some(x=>x.id===i.id)?"★":"☆");s.type="button";s.title="Lưu hoặc bỏ lưu video";s.setAttribute("aria-label","Lưu hoặc bỏ lưu video");
-  s.onclick=()=>{const exists=saved.some(x=>x.id===i.id);saved=exists?saved.filter(x=>x.id!==i.id):[i,...saved];persist();render();};thumb.append(p,s);
+  s.onclick=()=>{const exists=saved.some(x=>x.id===i.id);saved=exists?saved.filter(x=>x.id!==i.id):[i,...saved];persist();if(showSaved)render();else s.textContent=exists?"☆":"★";};thumb.append(p,s);
   const content=el("div","video-content");content.append(el("h3","",i.title),el("p","author",i.author||(i.retrieval==="web_index"?(i.kind==="unverified_post"?"Bài đăng · chưa xác nhận video":"Link video · chỉ mục web"):"Không rõ tác giả")));
   const metrics=el("div","metrics");for(const [key,name] of [["views","Lượt xem"],["likes","Lượt thích"],["comments","Bình luận"]]){const m=el("div");m.append(el("b","",compact(i[key],key==="views"&&i.views_estimated)),el("span","",name));metrics.append(m);}
   const bottom=el("div","video-bottom");bottom.append(el("span","",dateLabel(i)||"Không rõ ngày"),link(i.url,i.kind==="unverified_post"?"Mở bài đăng gốc ↗":"Xem video gốc ↗"));content.append(metrics,bottom);card.append(thumb,content);return card;
 }
 function render() {
+  closeInlinePlayer();
   const data=[...(showSaved?saved:items)];const sort=$("sort").value;
   if(sort!=="default")data.sort((a,b)=>{const av=sort==="new"?dateValue(a):a[sort],bv=sort==="new"?dateValue(b):b[sort];return (bv??-1)-(av??-1);});
   $("result-grid").replaceChildren(...data.map(makeCard));$("empty").hidden=searching&&!showSaved||data.length>0;

@@ -44,23 +44,28 @@ def run():
         assert page.locator(".thumb-play").count() == 2
         assert page.locator("iframe").count() == 0, "No player should load before clicking"
         page.locator(".thumb-play").first.click()
-        page.locator("#video-dialog[open] iframe").wait_for()
-        assert page.locator("#player-original").get_attribute("href") == BILI_URL
-        assert "autoplay=0" in page.locator("#player-frame iframe").get_attribute("src")
-        assert page.locator("#player-title").inner_text() == "Bilibili fixture"
-        page.locator("#player-close").click()
-        assert page.locator("#player-frame iframe").count() == 0
-        assert not page.locator("#video-dialog").is_visible()
+        page.locator(".video.is-playing .inline-player-frame iframe").wait_for()
+        assert page.locator(".video.is-playing .video-bottom a").get_attribute("href") == BILI_URL
+        assert "autoplay=0" in page.locator(".inline-player-frame iframe").get_attribute("src")
+        assert page.locator(".video.is-playing h3").inner_text() == "Bilibili fixture"
+        assert page.locator("dialog").count() == 0
+        assert not page.locator("body").evaluate("(body) => getComputedStyle(body).overflow === 'hidden'")
+        assert page.locator(".video").count() == 2
+        # Selecting another video tears down the previous iframe.
         page.locator(".thumb-play").last.click()
-        assert page.locator("#player-frame iframe").get_attribute("src").startswith("https://www.youtube.com/embed/")
-        page.keyboard.press("Escape")
-        assert page.locator("#player-frame iframe").count() == 0
+        page.locator(".video.is-playing iframe").wait_for()
+        assert page.locator("iframe").count() == 1
+        assert page.locator(".inline-player-frame iframe").get_attribute("src").startswith("https://www.youtube.com/embed/")
+        assert page.locator(".video.is-playing h3").inner_text() == "YouTube fixture"
+        page.locator(".inline-player-close").click()
+        assert page.locator("iframe").count() == 0
+        assert page.locator(".thumb-play").count() == 2
         page.set_viewport_size({"width": 390, "height": 844})
         page.locator(".thumb-play").first.click()
-        box = page.locator("#video-dialog").bounding_box()
+        box = page.locator(".video.is-playing").bounding_box()
         assert box["x"] >= 0 and box["x"] + box["width"] <= 390
-        assert box["y"] >= 0 and box["y"] + box["height"] <= 844
-        page.locator("#player-close").click()
+        page.locator(".inline-player-close").click()
+        assert page.locator("iframe").count() == 0
         assert not errors, errors
         assert embeds, "The iframe navigated on demand"
         browser.close()
