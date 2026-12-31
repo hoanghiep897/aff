@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const labels = {douyin:"Douyin",xhs:"Xiaohongshu",kuaishou:"Kuaishou",bilibili:"Bilibili",tiktok:"TikTok",youtube:"YouTube"};
 const statuses = {ok:"Có kết quả",empty:"Trống",auth:"Cần đăng nhập",restricted:"Bị giới hạn",setup:"Chưa cài đặt",network:"Lỗi kết nối",upstream:"Lỗi nguồn",unsupported:"Chưa hỗ trợ"};
-const enabled = new Set(["douyin","xhs","youtube"]);
+const enabled = new Set(["douyin","xhs","bilibili","youtube"]);
 let items = [], saved = [], showSaved = false, searching = false, lastQuery = "", keywordTimer, keywordSequence = 0;
 try {const x = JSON.parse(localStorage.getItem("aff-saved") || "[]"); if (Array.isArray(x)) saved = x.filter(i => i && typeof i.id === "string" && labels[i.source] && safeLink(i.url));} catch {}
 function safeLink(url) {try {return new URL(url).protocol === "https:";} catch {return false;}}
@@ -27,7 +27,7 @@ function setCompanion(token, message) {
 fetch("/api/health").then(r=>r.json()).then(data=>{
   catbusOnServer=!!data.catbus_installed;
   $("companion-card").hidden=catbusOnServer;
-  setCompanion("",catbusOnServer?"Catbus đã cài trên server.":"Tìm link công khai không cần tài khoản; kết nối Catbus nếu muốn tìm trực tiếp và có thêm số liệu.");
+  setCompanion("",catbusOnServer?"Catbus đã cài trên server.":"Bilibili và YouTube tìm trực tiếp không cần tài khoản; các nguồn khác tìm qua chỉ mục web hoặc Catbus.");
 }).catch(()=>{$("health").textContent="Không kết nối backend";$("companion-card").hidden=false;});
 function companionRequest(path,token,body) {
   return fetch(COMPANION+path,{
@@ -70,7 +70,7 @@ function missingResults(sources, body, message) {
 async function allSearch(body) {
   const selected=body.sources;
   const token=companionToken;
-  const local=token?selected.filter(s=>s!=="youtube"):[];
+  const local=token?selected.filter(s=>s!=="youtube"&&s!=="bilibili"):[];
   const cloud=selected.filter(s=>!local.includes(s));
   const jobs=[];
   if(cloud.length)jobs.push((async()=>{

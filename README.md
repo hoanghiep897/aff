@@ -16,7 +16,7 @@ npm install --no-audit --no-fund --prefix .tools catbus-cli@0.3.0
 python -m uvicorn app:app --host 127.0.0.1 --port 8000
 ```
 
-Mở http://127.0.0.1:8000. YouTube không cần cài Catbus. Không cần dịch vụ cloud, API trả phí hoặc API key. Không mở backend ra Internet vì app được thiết kế cho sử dụng cá nhân, chưa có hệ thống xác thực người dùng.
+Mở http://127.0.0.1:8000. YouTube và Bilibili không cần cài Catbus. Không cần dịch vụ cloud, API trả phí hoặc API key. Không mở backend ra Internet vì app được thiết kế cho sử dụng cá nhân, chưa có hệ thống xác thực người dùng.
 
 ## Các nguồn
 
@@ -26,7 +26,7 @@ Mở http://127.0.0.1:8000. YouTube không cần cài Catbus. Không cần dịc
 | Douyin | Catbus CLI | Cần phiên đăng nhập |
 | Xiaohongshu (RedNote) | Catbus CLI | Cần phiên đăng nhập |
 | Kuaishou | Catbus CLI | Cần phiên đăng nhập |
-| Bilibili | Catbus CLI | Cần phiên đăng nhập |
+| Bilibili | API WBI công khai (tham khảo MyDouyin) | Đã trả 8 video thật từ truy vấn tiếng Trung, không dùng tài khoản; có thể gặp HTTP 412/CAPTCHA |
 | TikTok | Catbus CLI | Cần phiên đăng nhập |
 
 Các nguồn Catbus đã được thử với bản 0.3.0 và đều trả mã AUTH_REQUIRED ở môi trường chưa đăng nhập. Chưa xác nhận truy vấn thành công sau đăng nhập. Nếu nền tảng chặn hoặc có CAPTCHA, app báo trạng thái và đưa link tìm ngay trên nguồn; không tự động vượt hạn chế. Connector YouTube đọc cấu trúc HTML công khai, có thể cần cập nhật nếu giao diện thay đổi.
@@ -50,7 +50,7 @@ Catbus CLI cũng có thể được cài sẵn trong PATH; đặt biến AFF_CAT
 
 - Tìm từ khóa tiếng Việt, chỉnh từ khóa tiếng Trung/Anh theo từng nhóm nền tảng.
 - Từ điển gợi ý từ khóa chạy offline; không phải công cụ dịch tự động mọi câu. Từ chưa có trong từ điển giữ nguyên.
-- Chọn tối đa sáu nguồn và 5–20 video mỗi nguồn. Backend xử lý đồng thời tối đa ba nguồn, cache thành công trong 5 phút, tạm ngừng khi Catbus báo giới hạn.
+- Chọn tối đa sáu nguồn và 5–20 video mỗi nguồn. Backend xử lý đồng thời tối đa ba nguồn, cache thành công trong 5 phút, tạm ngừng khi nguồn báo giới hạn.
 - Xem ảnh bìa, tác giả, lượt thích, lượt xem, bình luận (nếu nguồn cung cấp). Dấu ~ cho biết số lượt xem ước lượng từ nhãn rút gọn YouTube. Không giả định số liệu thiếu bằng 0.
 - Sắp xếp theo tương tác hoặc ngày đăng (chỉ khi có dữ liệu ngày chính xác), lưu link bằng dấu sao, xuất JSON. Link đã lưu chỉ nằm trong localStorage trình duyệt.
 - Mở video gốc hoặc trang kết quả của từng nguồn nếu connector chưa hoạt động.
@@ -131,7 +131,7 @@ và có thể bị nền tảng hạn chế theo điều khoản/phiên truy c�
 Nếu chưa có Catbus hoặc tài khoản nguồn, website mặc định dùng Tavily Search
 trong chế độ keyless chính thức (https://docs.tavily.com/documentation/keyless)
 để tìm các link video/bài đăng công khai đã được lập chỉ mục trên web.
-YouTube vẫn tìm trực tiếp như cũ. Giới hạn: không thể bảo đảm đủ video, kết
+YouTube và Bilibili tìm trực tiếp; Bilibili chỉ dùng chỉ mục web dự phòng khi API công khai không trả video. Giới hạn: không thể bảo đảm đủ video, kết
 quả mới nhất, ảnh bìa hay số liệu tương tác; Xiaohongshu có thể trả bài đăng
 ảnh, được ghi rõ là chưa xác nhận video. Khi mở link, nền tảng vẫn có thể
 yêu cầu xác thực. Không tải media hoặc vượt CAPTCHA.
@@ -147,3 +147,17 @@ thẻ theo tài liệu), lưu biến môi trường `AFF_TAVILY_API_KEY` phía s
 Không cần tài khoản Douyin, Xiaohongshu, Bilibili, Kuaishou hoặc TikTok.
 Không gửi key ở chat, không lưu Git. Nếu không muốn gọi, đặt
 `AFF_WEB_INDEX_DISABLED=1`. Không bật gói trả phí mặc định.
+
+## Bilibili công khai (không cần tài khoản)
+
+Connector `bilibili_guest.py` tham khảo giao thức WBI và các trường dữ liệu do
+[MyDouyin](https://github.com/margbug01/MyDouyin) cung cấp (Apache-2.0).
+Nó chỉ truy vấn metadata tìm kiếm công khai, không gửi cookie, không tạo giả thiết bị,
+không tải video hoặc vượt xác minh. Khi có 412, 429 hoặc voucher xác minh, AFF
+dừng gọi nguồn trong thời gian cooldown và có thể dùng link đã được lập chỉ mục.
+Không nhầm số danmaku với số bình luận. Trường số liệu không có được hiển thị —.
+
+Kiểm tra 31/12/2026: tìm `春节装饰彩灯串` đã trả 8 link video thật trên môi trường thử nghiệm.
+Chất lượng từ khóa có thể khác theo cách dịch. XHS trả HTML công khai nhưng không
+chứa kết quả tìm kiếm ở lần kiểm tra; chưa tích hợp plugin XHS. Douyin v5
+không hỗ trợ tìm video theo từ khóa cho khách, nên chưa thay connector đó.

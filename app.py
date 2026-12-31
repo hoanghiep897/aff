@@ -14,10 +14,11 @@ from pydantic import BaseModel, Field, field_validator
 from providers import SOURCES, catbus_path, catbus_search, search_link
 from translation import translate_keywords
 from youtube import youtube_search
-from web_index import indexed_search
+from web_index import indexed_search, google_link
+from bilibili_guest import search_bilibili
 
 ROOT = Path(__file__).resolve().parent
-app = FastAPI(title="AFF Video Research", version="0.1.0")
+app = FastAPI(title="AFF Video Research", version="0.2.0")
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 POOL = ThreadPoolExecutor(max_workers=3)
 CACHE = {}
@@ -55,7 +56,7 @@ def index():
 
 @app.get("/api/health")
 def health():
-    return {"catbus_installed": bool(catbus_path()), "youtube_available": bool(shutil.which("curl")), "web_index_available": True, "sources": SOURCES}
+    return {"catbus_installed": bool(catbus_path()), "youtube_available": bool(shutil.which("curl")), "web_index_available": True, "public_sources": ["youtube", "bilibili"], "sources": SOURCES}
 
 @app.get("/api/keywords")
 def expand(q: str = "", offline: bool = False, target: Literal["both", "zh", "en"] = "both"):
@@ -71,7 +72,12 @@ def cached_search(source, query, limit):
                 return {**cached[1], "cached": True}
             if COOLDOWNS.get(source, 0) > now:
                 return {"source": source, "query": query, "search_url": search_link(source, query), "items": [], "status": "restricted", "message": "Tạm dừng nguồn 2 phút sau khi bị giới hạn."}
-        result = youtube_search(query, limit) if source == "youtube" else catbus_search(source, query, limit)
+        if source == "youtube":
+            result = youtube_search(query, limit)
+        elif source == "bilibili":
+            result = search_bilibili(query, limit)
+        else:
+            result = catbus_search(source, query, limit)
         with LOCK:
             if result["status"] == "restricted":
                 COOLDOWNS[source] = monotonic() + 120
@@ -91,16 +97,25 @@ def search(request: SearchRequest):
     missing = {SOURCES[source]["lang"] for source in selected if not supplied[SOURCES[source]["lang"]]}
     expanded = translate_keywords(request.query, missing) if missing else {}
     terms = {t: supplied[t] or expanded.get(t) or request.query for t in ("zh", "en")}
-    direct = [s for s in selected if s == "youtube" or catbus_path()]
+    direct = [s for s in selected if s in ("youtube", "bilibili") or catbus_path()]
     pending_index = [s for s in selected if s not in direct]
     jobs = [POOL.submit(cached_search, source, terms[SOURCES[source]["lang"]], request.limit) for source in direct]
     index_job = POOL.submit(indexed_search, pending_index, terms, request.limit) if pending_index else None
     direct_results = [job.result() for job in jobs]
     # A local Catbus install without an authenticated session can still use the web index.
-    fallback = [r["source"] for r in direct_results if r["source"] != "youtube" and r["status"] in ("auth", "setup")]
+    fallback = [r["source"] for r in direct_results if
+                (r["source"] == "bilibili" and r["status"] != "ok") or
+                (r["source"] not in ("youtube", "bilibili") and r["status"] in ("auth", "setup"))]
     index_results = index_job.result() if index_job else []
     if fallback:
         index_results.extend(indexed_search(fallback, terms, request.limit))
-    lookup = {r["source"]:r for r in direct_results + index_results}
+    lookup = {r["source"]: r for r in direct_results + index_results}
+    # Preserve a direct public API failure if the web index has no real links.
+    # This prevents a search quota failure from masking a platform restriction.
+    bili_direct = next((r for r in direct_results if r["source"] == "bilibili"), None)
+    if bili_direct and "bilibili" in fallback and not lookup["bilibili"].get("items"):
+        lookup["bilibili"] = {**bili_direct, "index_url": google_link("bilibili", terms["zh"])}
+    elif bili_direct and "bilibili" in fallback:
+        lookup["bilibili"]["message"] = bili_direct["message"] + " " + lookup["bilibili"]["message"]
     results = [lookup[source] for source in selected]
     return {"query": request.query, "keywords": terms, "searched_at": datetime.now(timezone.utc).isoformat(), "results": results}
