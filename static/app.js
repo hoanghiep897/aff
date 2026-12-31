@@ -195,8 +195,52 @@ function renderReports(reports) {
   const grid=el("div","reports");
   for(const r of reports){const card=el("div","report"),top=el("div","report-top");top.append(el("strong","",labels[r.source]||r.source),el("span","tag "+(r.status==="ok"?"ok":""),r.status==="ok"?r.items.length+(r.retrieval==="web_index"?" link":" video"):statuses[r.status]||r.status));card.append(top,el("p","",r.message||("Từ khóa: "+r.query)+(r.local?" · Catbus cục bộ":"")+(r.cached?" · bộ nhớ đệm":"")),link(r.search_url,"Mở kết quả trên nguồn ↗"));if(r.index_url){card.append(el("div","index-link"));card.lastChild.append(link(r.index_url,"Tìm trên Google ↗"));}grid.append(card);}box.append(grid);
 }
+const videoDialog=$("video-dialog");
+let playerTrigger=null;
+function openPlayer(item,trigger){
+  const src=AffPlayer.embedUrl(item);
+  if(!src)return;
+  playerTrigger=trigger;
+  $("player-title").textContent=item.title||"Xem video";
+  $("player-source").textContent=labels[item.source]||item.source;
+  $("player-original").href=item.url;
+  const iframe=el("iframe");
+  iframe.title="Trình phát "+(labels[item.source]||item.source);
+  iframe.allow="fullscreen; picture-in-picture; encrypted-media";
+  iframe.allowFullscreen=true;
+  iframe.referrerPolicy="strict-origin-when-cross-origin";
+  iframe.src=src;
+  $("player-frame").replaceChildren(iframe);
+  videoDialog.showModal();
+  document.body.classList.add("player-open");
+}
+function closePlayer(){
+  // Remove the frame before hiding the dialog so playback cannot continue.
+  $("player-frame").replaceChildren();
+  if(videoDialog.open)videoDialog.close();
+}
+$("player-close").onclick=closePlayer;
+videoDialog.addEventListener("cancel",e=>{e.preventDefault();closePlayer();});
+videoDialog.addEventListener("close",()=>{
+  $("player-frame").replaceChildren();
+  document.body.classList.remove("player-open");
+  if(playerTrigger?.isConnected)playerTrigger.focus();
+  playerTrigger=null;
+});
+videoDialog.addEventListener("click",e=>{
+  if(e.target!==videoDialog)return;
+  const b=videoDialog.getBoundingClientRect();
+  if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closePlayer();
+});
 function makeCard(i) {
   const card=el("article","video"),thumb=el("div","thumb","▶"),cover=el("img");if(safeLink(i.cover)){cover.src=i.cover;cover.alt="";cover.loading="lazy";cover.referrerPolicy="no-referrer";cover.onerror=()=>cover.remove();thumb.append(cover);}
+  if(AffPlayer.embedUrl(i)){
+    const play=el("button","thumb-play");
+    play.type="button";play.title="Xem trực tiếp";play.setAttribute("aria-label","Xem trực tiếp: "+(i.title||"Video"));
+    const icon=el("span","play-icon","▶");icon.setAttribute("aria-hidden","true");
+    play.append(icon,el("span","play-label","Xem ngay"));play.onclick=()=>openPlayer(i,play);
+    thumb.append(play);
+  }
   const p=el("span","platform",labels[i.source]||i.source),s=el("button","save",saved.some(x=>x.id===i.id)?"★":"☆");s.type="button";s.title="Lưu hoặc bỏ lưu video";s.setAttribute("aria-label","Lưu hoặc bỏ lưu video");
   s.onclick=()=>{const exists=saved.some(x=>x.id===i.id);saved=exists?saved.filter(x=>x.id!==i.id):[i,...saved];persist();render();};thumb.append(p,s);
   const content=el("div","video-content");content.append(el("h3","",i.title),el("p","author",i.author||(i.retrieval==="web_index"?(i.kind==="unverified_post"?"Bài đăng · chưa xác nhận video":"Link video · chỉ mục web"):"Không rõ tác giả")));

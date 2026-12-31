@@ -1,6 +1,6 @@
 # AFF — Video Research
 
-Công cụ cá nhân để tìm kiếm video tham khảo từ nhiều nền tảng, lưu link gốc, xem số liệu công khai và tìm ý tưởng sản phẩm. Không tải, phát lại hoặc đăng lại video.
+Công cụ cá nhân để tìm kiếm video tham khảo từ nhiều nền tảng, lưu link gốc, xem số liệu công khai và tìm ý tưởng sản phẩm. Không tải hoặc đăng lại video; có thể xem bằng trình phát nhúng chính thức của nền tảng.
 
 ## Chạy miễn phí trên Mac / Linux
 
@@ -161,3 +161,15 @@ Kiểm tra 31/12/2026: tìm `春节装饰彩灯串` đã trả 8 link video th�
 Chất lượng từ khóa có thể khác theo cách dịch. XHS trả HTML công khai nhưng không
 chứa kết quả tìm kiếm ở lần kiểm tra; chưa tích hợp plugin XHS. Douyin v5
 không hỗ trợ tìm video theo từ khóa cho khách, nên chưa thay connector đó.
+
+
+## Xem trực tiếp trong AFF
+
+Bấm **Xem ngay** trên ảnh bìa video Bilibili hoặc YouTube để mở trình phát
+nhúng chính thức trong cửa sổ xem. Không tải video về AFF, không nạp hàng loạt
+iframe và không tự động phát. Đóng cửa sổ (hoặc Esc) sẽ dừng trình phát.
+Video bị giới hạn khu vực, đăng nhập hoặc không cho phép nhúng vẫn phải mở
+ở trang gốc. Các nguồn chưa có trình phát nhúng được hỗ trợ giữ liên kết gốc.
+
+Tài liệu: https://player.bilibili.com/ và
+https://developers.google.com/youtube/player_parameters.
